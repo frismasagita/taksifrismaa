@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Simulasi Taksi Online</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.8.0/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f4f4f4;
+    }
+
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* ✅ Panel Pop-up KECIL di KIRI ATAS */
+    .top-panel {
+      position: absolute;
+      top: 15px; /* Posisikan di pojok atas */
+      left: 15px; /* Posisikan di pojok kiri */
+      transform: none; /* Hapus pemusatan */
+      z-index: 1000;
+      background: #fff;
+      padding: 12px; /* Padding sedikit lebih kecil */
+      border-radius: 10px; /* Radius sedikit lebih kecil */
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); /* Shadow lebih kecil */
+      width: 250px; /* Lebar kecil yang diinginkan */
+      transition: all 0.3s ease;
+    }
+
+    .header-panel {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px; /* Margin lebih kecil */
+        padding-bottom: 8px; /* Padding lebih kecil */
+        border-bottom: 1px solid #eee;
+    }
+
+    .header-panel i {
+        font-size: 20px; /* Ukuran ikon lebih kecil */
+        color: #00AA13;
+        margin-right: 8px; /* Margin lebih kecil */
+    }
+
+    .header-panel h2 {
+        margin: 0;
+        font-size: 16px; /* Ukuran judul lebih kecil */
+        color: #333;
+        font-weight: 600;
+    }
+
+    /* Input Fields */
+    .location-input {
+        display: flex;
+        align-items: center;
+        background: #f8f8f8;
+        border: 1px solid #ddd;
+        border-radius: 6px; /* Radius lebih kecil */
+        margin-bottom: 8px; /* Margin lebih kecil */
+        padding: 6px 8px; /* Padding lebih kecil */
+        font-size: 13px; /* Ukuran font lebih kecil */
+    }
+
+    .location-input i {
+        color: #888;
+        margin-right: 8px; /* Margin lebih kecil */
+        width: 14px; /* Lebar ikon lebih kecil */
+        text-align: center;
+    }
+
+    .location-input input {
+      flex-grow: 1;
+      border: none;
+      background: none;
+      padding: 0;
+      font-size: 13px; /* Ukuran font lebih kecil */
+      color: #333;
+    }
+    
+    .location-input input::placeholder {
+        color: #aaa;
+    }
+
+    /* Tombol Tukar Lokasi */
+    #btnSwap {
+        width: 100%;
+        padding: 6px; /* Padding lebih kecil */
+        border: none;
+        background: #FFC107; 
+        color: #333;
+        border-radius: 6px;
+        font-size: 12px; /* Ukuran font lebih kecil */
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.3s;
+        margin-bottom: 8px; /* Margin lebih kecil */
+    }
+    #btnSwap:hover { background: #ffbd00; }
+    
+    /* Area Summary (Jarak, Waktu, Tarif) */
+    .route-summary {
+        padding: 8px 0; /* Padding lebih kecil */
+        font-size: 12px; /* Ukuran font lebih kecil */
+        color: #333;
+    }
+
+    .summary-item {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px; /* Margin lebih kecil */
+    }
+    
+    .summary-item .label {
+        color: #666;
+    }
+
+    /* Tarif (paling menonjol) */
+    .fare-info {
+        font-size: 14px; /* Ukuran font lebih kecil */
+        font-weight: bold;
+        color: #00AA13;
+        border-top: 1px solid #eee;
+        padding-top: 4px; /* Padding lebih kecil */
+        margin-top: 4px; /* Margin lebih kecil */
+        display: flex;
+        justify-content: space-between;
+    }
+
+    /* Status Message */
+    #statusMessage {
+        text-align: center;
+        font-size: 11px; /* Ukuran font lebih kecil */
+        color: #888;
+        margin-top: 8px; /* Margin lebih kecil */
+    }
+
+    /* Tombol Utama */
+    #btnRoute {
+      width: 100%;
+      padding: 8px; /* Padding lebih kecil */
+      border: none;
+      background: #00AA13;
+      color: white;
+      border-radius: 6px; /* Radius lebih kecil */
+      font-size: 14px; /* Ukuran font lebih kecil */
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+      margin-top: 8px; /* Margin lebih kecil */
+    }
+
+    #btnRoute:hover:not(:disabled) { background: #00990f; }
+    
+    #btnRoute:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="top-panel">
+    <div class="header-panel">
+        <i class="fa-solid fa-car"></i>
+        <h2>Simulasi Taksi Online</h2>
+    </div>
+
+    <div class="location-input">
+        <i class="fa-solid fa-location-dot" style="color:#E74C3C;"></i>
+        <input type="text" id="pickup" placeholder="Lokasi Penjemputan" readonly>
+    </div>
+    
+    <div class="location-input">
+        <i class="fa-solid fa-flag-checkered" style="color:#00AA13;"></i>
+        <input type="text" id="dropoff" placeholder="Lokasi Tujuan" readonly>
+    </div>
+
+    <button id="btnSwap">
+        <i class="fa-solid fa-retweet"></i> Tukar Lokasi
+    </button>
+    
+    <div class="route-summary" id="summaryBlock" style="display:none;">
+        <div class="summary-item">
+            <span class="label">Jarak:</span>
+            <span id="distance">--</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Waktu Tempuh:</span>
+            <span id="time">--</span>
+        </div>
+    </div>
+    
+    <div class="fare-info" id="fareDisplay">
+        <span>Estimasi Tarif:</span>
+        <span id="totalFare">Rp 0</span>
+    </div>
+    
+    <div id="statusMessage">Klik peta untuk pilih titik jemput.</div>
+
+    <button id="btnRoute" disabled>
+        <i class="fa-solid fa-car"></i> Mulai Perjalanan </button>
+  </div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.8.0/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+  <script>
+    // --- KONFIGURASI TARIF ---
+    const BASE_FARE = 5000;      
+    const FARE_PER_KM = 3500;    
+    
+    const map = L.map('map').setView([-6.397, 106.97], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    const taxiIcon = L.icon({
+      iconUrl: 'img/taxi.png', 
+      iconSize: [45, 45]
+    });
+    const taxiMarker = L.marker([-6.3990684, 106.9630575], { icon: taxiIcon }).addTo(map);
+
+    let pickupMarker = null;
+    let dropoffMarker = null;
+    let routingControl = null;
+    let pickupCoords = null;
+    let dropoffCoords = null;
+    
+    // Ambil elemen tampilan
+    const pickupInput = document.getElementById('pickup');
+    const dropoffInput = document.getElementById('dropoff');
+    const btnRoute = document.getElementById('btnRoute');
+    const btnSwap = document.getElementById('btnSwap');
+    
+    const fareDisplay = document.getElementById('fareDisplay');
+    const totalFareSpan = document.getElementById('totalFare');
+    const distanceSpan = document.getElementById('distance');
+    const timeSpan = document.getElementById('time');
+    const summaryBlock = document.getElementById('summaryBlock');
+    const statusMessage = document.getElementById('statusMessage');
+    
+    // Fungsi untuk memformat Rupiah
+    function formatRupiah(number) {
+        if (isNaN(number) || number === 0) return 'Rp 0';
+        return 'Rp ' + number.toLocaleString('id-ID');
+    }
+    
+    // Fungsi untuk memformat detik menjadi jam/menit
+    function formatTime(seconds) {
+        if (seconds < 60) return '< 1 mnt';
+        
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        
+        let timeString = '';
+        if (h > 0) timeString += h + ' jam ';
+        if (m > 0) timeString += m + ' mnt';
+        
+        return timeString.trim();
+    }
+
+    // Fungsi untuk menghitung rute, tarif, jarak, dan waktu
+    function calculateRouteAndFare() {
+        if (!pickupCoords || !dropoffCoords) return;
+        
+        statusMessage.textContent = "Menghitung rute dan estimasi...";
+        btnRoute.disabled = true;
+
+        if (routingControl) map.removeControl(routingControl);
+        
+        routingControl = L.Routing.control({
+            waypoints: [
+                L.latLng(pickupCoords.lat, pickupCoords.lng),
+                L.latLng(dropoffCoords.lat, dropoffCoords.lng)
+            ],
+            routeWhileDragging: false,
+            // Penting: Di sini rute dihitung tanpa ditampilkan
+            createMarker: function() { return null; }, 
+            show: false, 
+        }).on('routesfound', function (e) {
+            const route = e.routes[0];
+            const distanceMeters = route.summary.totalDistance; 
+            const timeSeconds = route.summary.totalTime; 
+            
+            // --- Jarak & Waktu ---
+            const distanceKm = distanceMeters / 1000;
+            distanceSpan.textContent = distanceKm.toFixed(1) + ' km';
+            timeSpan.textContent = formatTime(timeSeconds);
+            summaryBlock.style.display = 'block';
+
+            // --- Tarif ---
+            const totalFare = BASE_FARE + (distanceKm * FARE_PER_KM);
+            const roundedFare = Math.round(totalFare / 100) * 100;
+            totalFareSpan.textContent = formatRupiah(roundedFare);
+            fareDisplay.style.display = 'flex'; 
+            
+            statusMessage.textContent = "Rute siap. Tekan tombol untuk memulai simulasi.";
+            btnRoute.disabled = false;
+            btnRoute.innerHTML = '<i class="fa-solid fa-car"></i> Mulai Perjalanan';
+
+        }).on('routingerror', function(e) {
+            statusMessage.textContent = "Gagal menemukan rute. Coba lokasi lain.";
+            btnRoute.disabled = true;
+            resetSummary();
+            console.error("Routing Error:", e);
+        }).addTo(map);
+    }
+
+    // Fungsi reset tampilan informasi rute
+    function resetSummary() {
+        fareDisplay.style.display = 'flex';
+        totalFareSpan.textContent = formatRupiah(0);
+        distanceSpan.textContent = '--';
+        timeSpan.textContent = '--';
+        summaryBlock.style.display = 'none';
+        statusMessage.textContent = "Klik peta untuk pilih Lokasi Tujuan.";
+        btnRoute.innerHTML = '<i class="fa-solid fa-car"></i> Mulai Perjalanan';
+    }
+
+
+    map.on('click', function (e) {
+      const { lat, lng } = e.latlng;
+      const coordString = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+      if (!pickupMarker) {
+        // PICKUP
+        if(routingControl) { map.removeControl(routingControl); routingControl = null; }
+        if(dropoffMarker) { map.removeLayer(dropoffMarker); dropoffMarker = null; }
+        
+        pickupCoords = e.latlng;
+        pickupMarker = L.marker([lat, lng]).addTo(map).bindPopup("📍 Penjemputan").openPopup();
+        pickupInput.value = `Penjemputan: ${coordString}`;
+        
+        resetSummary();
+        statusMessage.textContent = "Klik peta untuk pilih Lokasi Tujuan.";
+
+      } else if (!dropoffMarker) {
+        // DROPOFF
+        dropoffCoords = e.latlng;
+        dropoffMarker = L.marker([lat, lng]).addTo(map).bindPopup("🏁 Tujuan").openPopup();
+        dropoffInput.value = `Tujuan: ${coordString}`;
+        
+        calculateRouteAndFare(); 
+        
+      } else {
+        alert("Kedua lokasi sudah dipilih. Klik tombol 'Mulai Perjalanan' atau tukar lokasi.");
+      }
+    });
+
+    // Handler Tombol Tukar Lokasi
+    btnSwap.addEventListener('click', function() {
+        if (!pickupCoords && !dropoffCoords) return; 
+
+        const tempCoords = pickupCoords;
+        pickupCoords = dropoffCoords;
+        dropoffCoords = tempCoords;
+
+        if (pickupMarker) map.removeLayer(pickupMarker);
+        if (dropoffMarker) map.removeLayer(dropoffMarker);
+
+        if (pickupCoords) {
+            pickupMarker = L.marker([pickupCoords.lat, pickupCoords.lng]).addTo(map).bindPopup("📍 Penjemputan").openPopup();
+            pickupInput.value = `Penjemputan: ${pickupCoords.lat.toFixed(5)}, ${pickupCoords.lng.toFixed(5)}`;
+        } else {
+            pickupInput.value = 'Lokasi Penjemputan';
+        }
+        
+        if (dropoffCoords) {
+            dropoffMarker = L.marker([dropoffCoords.lat, dropoffCoords.lng]).addTo(map).bindPopup("🏁 Tujuan").openPopup();
+            dropoffInput.value = `Tujuan: ${dropoffCoords.lat.toFixed(5)}, ${dropoffCoords.lng.toFixed(5)}`;
+        } else {
+            dropoffInput.value = 'Lokasi Tujuan';
+        }
+        
+        if (pickupCoords && dropoffCoords) {
+            calculateRouteAndFare();
+        } else {
+            resetSummary();
+            btnRoute.disabled = true;
+        }
+
+    });
+
+
+    document.getElementById('btnRoute').addEventListener('click', function () {
+      if (!pickupCoords || !dropoffCoords || btnRoute.disabled) return;
+
+      if (routingControl) map.removeControl(routingControl);
+      
+      statusMessage.textContent = "Simulasi taksi dimulai...";
+      btnRoute.disabled = true;
+
+      routingControl = L.Routing.control({
+        waypoints: [
+          L.latLng(pickupCoords.lat, pickupCoords.lng),
+          L.latLng(dropoffCoords.lat, dropoffCoords.lng)
+        ],
+        routeWhileDragging: false,
+        // ✅ Perubahan warna garis rute di sini
+        lineOptions: { styles: [{ color: '#E74C3C', weight: 6, opacity: 0.8 }] },
+        createMarker: function() { return null; }, 
+        show: false,
+      }).on('routesfound', function (e) {
+        const route = e.routes[0].coordinates;
+        route.forEach(function (coord, index) {
+          setTimeout(function () {
+            taxiMarker.setLatLng([coord.lat, coord.lng]);
+            if (index === route.length - 1) {
+              alert("🚕 Taksi sudah tiba di tujuan!");
+              btnRoute.disabled = false;
+              btnRoute.innerHTML = '<i class="fa-solid fa-car"></i> Pesan Lagi';
+              statusMessage.textContent = "Perjalanan selesai. Silakan pesan lagi.";
+            }
+          }, 50 * index);
+        });
+      }).addTo(map);
+    });
+  </script>
+</body>
+
+</html>
